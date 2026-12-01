@@ -1,94 +1,52 @@
 <!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ambil Lokasi ke notepad.txt</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      max-width: 480px;
-      margin: 40px auto;
-      padding: 20px;
-      line-height: 1.5;
-    }
-    button {
-      padding: 12px 18px;
-      font-size: 16px;
-      cursor: pointer;
-    }
-    pre {
-      background: #f4f4f4;
-      padding: 12px;
-      border-radius: 6px;
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
-  </style>
-</head>
-<body>
-  <h2>Ambil &amp; Simpan Lokasi</h2>
-  <p>Tekan tombol di bawah untuk mengizinkan akses lokasi lalu mengunduh <strong>notepad.txt</strong>.</p>
-
-  <button id="btnAmbilLokasi" type="button">Ambil Lokasi &amp; Unduh notepad.txt</button>
-  <pre id="status">Menunggu aksi...</pre>
-
-  <script>
-    const btn = document.getElementById("btnAmbilLokasi");
-    const statusEl = document.getElementById("status");
-
-    function unduhNotepadTxt(konten) {
-      const blob = new Blob([konten], { type: "text/plain;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "notepad.txt";
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-    }
-
-    btn.addEventListener("click", () => {
-      if (!("geolocation" in navigator)) {
-        statusEl.textContent = "Browser ini tidak mendukung Geolocation.";
-        return;
+  <html lang="en">
+    <head>
+      <meta charset=utf-8>
+      <title>HTML5 Demo: geolocation</title>
+    </head>
+  <body>
+    <script type="text/javascript" src="http://maps.google.com/maps/api/js?sensor=false"></script>
+    <div id="container">
+      <div id="mapcanvas" style="height: 500px; width: 960px"></div>
+    </div>
+    <script>
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(success, error);
+      } else {
+        error('not supported');
       }
-
-      statusEl.textContent = "Meminta izin akses lokasi...";
-
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const { latitude, longitude, accuracy } = pos.coords;
-          const waktu = new Date(pos.timestamp).toLocaleString("id-ID");
-
-          const isiFile = [
-            "DATA LOKASI",
-            "-----------",
-            `Waktu      : ${waktu}`,
-            `Latitude   : ${latitude}`,
-            `Longitude  : ${longitude}`,
-            `Akurasi (m): ${accuracy}`
-          ].join("\n");
-
-          statusEl.textContent = "Lokasi berhasil didapat. Mengunduh notepad.txt...\n\n" + isiFile;
-          unduhNotepadTxt(isiFile);
-        },
-        (err) => {
-          const pesanError = {
-            1: "Izin lokasi ditolak oleh pengguna.",
-            2: "Informasi lokasi tidak tersedia.",
-            3: "Permintaan lokasi habis waktu (timeout)."
-          };
-          statusEl.textContent = `Gagal: ${pesanError[err.code] || err.message}`;
-        },
-        {
-          enableHighAccuracy: true,
-          timeout: 15000,
-          maximumAge: 0
+      
+      function success(position) {
+        console.log(position)
+        var latlng = new google.maps.LatLng(position.coords.latitude, position.coords.longitude);
+        var myOptions = {
+          zoom: 15,
+          center: latlng
+        };
+        var map = new google.maps.Map(document.getElementById("mapcanvas"), myOptions);
+        
+        var marker = new google.maps.Marker({
+            position: latlng, 
+            map: map, 
+            title:"You are here! (at least within a " + position.coords.accuracy + " meter radius)"
+        });
+      }
+      function error(msg) {
+        switch(error.code) {
+          case error.PERMISSION_DENIED:
+            alert("User denied the request for Geolocation.")
+            break;
+          case error.POSITION_UNAVAILABLE:
+            alert("Location information is unavailable.")
+            break;
+          case error.TIMEOUT:
+            alert("The request to get user location timed out.")
+            break;
+          case error.UNKNOWN_ERROR:
+            alert("An unknown error occurred.")
+            break;
         }
-      );
-    });
-  </script>
+      }
+    </script>
 </body>
 </html>
