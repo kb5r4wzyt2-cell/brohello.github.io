@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Deteksi Titik Koordinat Otomatis - Leaflet</title>
+  <title>Minta Akses & Ambil Koordinat Otomatis - Leaflet</title>
 
   <!-- Leaflet CSS -->
   <link
@@ -63,15 +63,24 @@
       border-radius: 6px;
       margin-bottom: 14px;
       font-size: 0.95rem;
-      line-height: 1.7;
+      line-height: 1.75;
     }
     .info input {
-      width: 160px;
+      width: 170px;
       padding: 4px 8px;
       border: 1px solid #cbd5e1;
       border-radius: 4px;
       font-family: monospace;
       font-size: 0.95rem;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: bold;
+      background: #e2e8f0;
+      color: #334155;
     }
     #map {
       height: 430px;
@@ -88,14 +97,18 @@
 </head>
 <body>
   <div class="container">
-    <h1>Deteksi Titik Koordinat Otomatis</h1>
+    <h1>Minta Akses &amp; Ambil Koordinat Otomatis</h1>
 
     <div class="controls">
-      <button id="btnDeteksi" type="button">Perbarui Lokasi Otomatis</button>
+      <button id="btnMintaAkses" type="button">Minta Akses &amp; Ambil Ulang</button>
       <button id="btnSalin" class="secondary" type="button">Salin Koordinat</button>
     </div>
 
     <div class="info">
+      <div>
+        <strong>Status Izin Browser:</strong>
+        <span id="permissionStatus" class="badge">memeriksa...</span>
+      </div>
       <div>
         <strong>Latitude:</strong>
         <input type="text" id="lat" readonly value="-" />
@@ -111,7 +124,7 @@
     </div>
 
     <div id="map"></div>
-    <div id="status" class="status">Memulai deteksi lokasi otomatis...</div>
+    <div id="status" class="status">Menyiapkan permintaan akses lokasi...</div>
   </div>
 
   <!-- Leaflet JS -->
@@ -122,9 +135,9 @@
   ></script>
 
   <script>
-    // Koordinat fallback jika GPS ditolak atau belum siap
-    const fallbackLat = -0;
-    const fallbackLng = 0;
+    // Titik cadangan jika izin ditolak atau belum tersedia
+    const fallbackLat = -6.2088;
+    const fallbackLng = 106.8456;
 
     const map = L.map("map").setView([fallbackLat, fallbackLng], 13);
 
@@ -136,14 +149,15 @@
     const marker = L.marker([fallbackLat, fallbackLng], { draggable: true }).addTo(map);
     let accuracyCircle = null;
 
+    const permissionStatusEl = document.getElementById("permissionStatus");
     const latInput = document.getElementById("lat");
     const lngInput = document.getElementById("lng");
     const accEl = document.getElementById("accuracy");
     const statusEl = document.getElementById("status");
-    const btnDeteksi = document.getElementById("btnDeteksi");
+    const btnMintaAkses = document.getElementById("btnMintaAkses");
     const btnSalin = document.getElementById("btnSalin");
 
-    function setKoordinat(lat, lng, accuracy = null, zoom = null) {
+    function updateKoordinat(lat, lng, accuracy = null, zoom = null) {
       const fixedLat = Number(lat).toFixed(6);
       const fixedLng = Number(lng).toFixed(6);
 
@@ -155,7 +169,6 @@
         map.setView([lat, lng], zoom);
       }
 
-      // Hapus lingkaran akurasi lama jika ada
       if (accuracyCircle) {
         map.removeLayer(accuracyCircle);
         accuracyCircle = null;
@@ -175,66 +188,95 @@
       }
     }
 
-    function ambilLokasiOtomatis() {
+    async function cekStatusIzin() {
+      if (!navigator.permissions || !navigator.permissions.query) {
+        permissionStatusEl.textContent = "tidak didukung browser";
+        return null;
+      }
+
+      try {
+        const status = await navigator.permissions.query({ name: "geolocation" });
+        permissionStatusEl.textContent = status.state; // "granted", "prompt", atau "denied"
+
+        status.onchange = function () {
+          permissionStatusEl.textContent = status.state;
+          if (status.state === "granted") {
+            ambilKoordinatOtomatis();
+          }
+        };
+
+        return status.state;
+      } catch (e) {
+        permissionStatusEl.textContent = "unknown";
+        return null;
+      }
+    }
+
+    function ambilKoordinatOtomatis() {
       if (!navigator.geolocation) {
-        statusEl.textContent = "Browser tidak mendukung fitur Geolocation.";
-        setKoordinat(fallbackLat, fallbackLng, null, 13);
+        statusEl.textContent = "Browser tidak mendukung Geolocation API.";
+        updateKoordinat(fallbackLat, fallbackLng, null, 13);
         return;
       }
 
-      statusEl.textContent = "Mendeteksi lokasi otomatis... (izinkan akses lokasi di browser)";
+      statusEl.textContent =
+        "Meminta izin akses lokasi & mengambil koordinat otomatis... Klik 'Izinkan' pada popup browser.";
 
+      // Memanggil getCurrentPosition akan memicu popup izin jika status masih "prompt",
+      // atau langsung mengambil koordinat otomatis jika status sudah "granted".
       navigator.geolocation.getCurrentPosition(
         function (position) {
           const { latitude, longitude, accuracy } = position.coords;
-          setKoordinat(latitude, longitude, accuracy, 17);
-          statusEl.textContent = "Lokasi otomatis berhasil ditemukan.";
+          permissionStatusEl.textContent = "granted";
+          updateKoordinat(latitude, longitude, accuracy, 17);
+          statusEl.textContent = "Akses diberikan. Titik koordinat otomatis berhasil diambil.";
         },
         function (error) {
-          let pesan = "Gagal mendeteksi lokasi otomatis.";
           if (error.code === error.PERMISSION_DENIED) {
-            pesan = "Izin akses lokasi ditolak pengguna. Silakan pilih titik di peta secara manual.";
+            permissionStatusEl.textContent = "denied";
+            statusEl.textContent =
+              "Akses lokasi ditolak. Aktifkan izin lokasi di pengaturan situs browser lalu klik tombol 'Minta Akses & Ambil Ulang', atau pilih titik manual di peta.";
           } else if (error.code === error.POSITION_UNAVAILABLE) {
-            pesan = "Informasi lokasi tidak tersedia.";
+            statusEl.textContent = "Sinyal/informasi lokasi tidak tersedia saat ini.";
           } else if (error.code === error.TIMEOUT) {
-            pesan = "Waktu permintaan lokasi habis.";
+            statusEl.textContent = "Waktu permintaan lokasi habis. Coba klik 'Minta Akses & Ambil Ulang'.";
+          } else {
+            statusEl.textContent = `Gagal mengambil koordinat: ${error.message}`;
           }
-          statusEl.textContent = pesan;
-          setKoordinat(fallbackLat, fallbackLng, null, 13);
+          updateKoordinat(fallbackLat, fallbackLng, null, 13);
         },
         {
           enableHighAccuracy: true,
-          timeout: 10000,
+          timeout: 12000,
           maximumAge: 0
         }
       );
     }
 
-    // Jalankan deteksi otomatis begitu halaman selesai dimuat
-    window.addEventListener("DOMContentLoaded", ambilLokasiOtomatis);
+    async function mulaiOtomatis() {
+      await cekStatusIzin();
+      ambilKoordinatOtomatis();
+    }
 
-    // Tombol untuk mendeteksi ulang lokasi otomatis
-    btnDeteksi.addEventListener("click", ambilLokasiOtomatis);
+    window.addEventListener("DOMContentLoaded", mulaiOtomatis);
+    btnMintaAkses.addEventListener("click", mulaiOtomatis);
 
-    // Tetap dukung geser marker secara manual
     marker.on("dragend", function () {
       const pos = marker.getLatLng();
-      setKoordinat(pos.lat, pos.lng);
-      statusEl.textContent = "Koordinat disesuaikan dari pergeseran marker.";
+      updateKoordinat(pos.lat, pos.lng);
+      statusEl.textContent = "Koordinat diperbarui dari pergeseran marker.";
     });
 
-    // Tetap dukung klik peta secara manual
     map.on("click", function (e) {
-      setKoordinat(e.latlng.lat, e.latlng.lng);
-      statusEl.textContent = "Koordinat disesuaikan dari klik pada peta.";
+      updateKoordinat(e.latlng.lat, e.latlng.lng);
+      statusEl.textContent = "Koordinat diperbarui dari klik pada peta.";
     });
 
-    // Salin koordinat ke clipboard
     btnSalin.addEventListener("click", function () {
-      const koordinat = `${latInput.value}, ${lngInput.value}`;
-      navigator.clipboard.writeText(koordinat).then(
+      const teks = `${latInput.value}, ${lngInput.value}`;
+      navigator.clipboard.writeText(teks).then(
         function () {
-          statusEl.textContent = `Koordinat berhasil disalin: ${koordinat}`;
+          statusEl.textContent = `Koordinat berhasil disalin: ${teks}`;
         },
         function () {
           statusEl.textContent = "Gagal menyalin koordinat ke clipboard.";
