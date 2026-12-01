@@ -1,52 +1,71 @@
 <!DOCTYPE html>
-  <html lang="en">
-    <head>
-      <meta charset=utf-8>
-      <title>HTML5 Demo: geolocation</title>
-    </head>
-  <body>
-    <script type="text/javascript" src="http://maps.google.com/maps/api/js?sensor=false"></script>
-    <div id="container">
-      <div id="mapcanvas" style="height: 500px; width: 960px"></div>
-    </div>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Geolocation Request</title>
+    <style>
+        body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+        button { padding: 12px 24px; font-size: 16px; cursor: pointer; border-radius: 6px; border: none; background: #007bff; color: white; }
+        button:hover { background: #0056b3; }
+        #status { margin-top: 20px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <button id="locate-btn">Share My Location</button>
+    <div id="status">Click the button to request coordinates.</div>
+
     <script>
-      if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(success, error);
-      } else {
-        error('not supported');
-      }
-      
-      function success(position) {
-        console.log(position)
-        var latlng = new google.maps.LatLng(position.coords.latitude, position.coords.longitude);
-        var myOptions = {
-          zoom: 15,
-          center: latlng
-        };
-        var map = new google.maps.Map(document.getElementById("mapcanvas"), myOptions);
-        
-        var marker = new google.maps.Marker({
-            position: latlng, 
-            map: map, 
-            title:"You are here! (at least within a " + position.coords.accuracy + " meter radius)"
-        });
-      }
-      function error(msg) {
-        switch(error.code) {
-          case error.PERMISSION_DENIED:
-            alert("User denied the request for Geolocation.")
-            break;
-          case error.POSITION_UNAVAILABLE:
-            alert("Location information is unavailable.")
-            break;
-          case error.TIMEOUT:
-            alert("The request to get user location timed out.")
-            break;
-          case error.UNKNOWN_ERROR:
-            alert("An unknown error occurred.")
-            break;
+        const locateBtn = document.getElementById('locate-btn');
+        const statusDiv = document.getElementById('status');
+
+        function success(position) {
+            const latitude  = position.coords.latitude;
+            const longitude = position.coords.longitude;
+            const accuracy  = position.coords.accuracy;
+
+            statusDiv.innerHTML = `
+                <p style="color: green;">✔ Location Found</p>
+                <p><strong>Latitude:</strong> ${latitude}°</p>
+                <p><strong>Longitude:</strong> ${longitude}°</p>
+                <p><strong>Accuracy:</strong> Within ${Math.round(accuracy)} meters</p>
+            `;
         }
-      }
+
+        function error(err) {
+            switch(err.code) {
+                case err.PERMISSION_DENIED:
+                    statusDiv.textContent = "Error: User denied the request for Geolocation.";
+                    break;
+                case err.POSITION_UNAVAILABLE:
+                    statusDiv.textContent = "Error: Location information is unavailable.";
+                    break;
+                case err.TIMEOUT:
+                    statusDiv.textContent = "Error: The request to get user location timed out.";
+                    break;
+                default:
+                    statusDiv.textContent = "An unknown error occurred.";
+                    break;
+            }
+        }
+
+        locateBtn.addEventListener('click', () => {
+            if (!navigator.geolocation) {
+                statusDiv.textContent = 'Geolocation is not supported by your browser.';
+            } else {
+                statusDiv.textContent = 'Locating…';
+                
+                // Optional configuration options
+                const options = {
+                    enableHighAccuracy: true, // Uses GPS if available instead of just IP/Cell towers
+                    timeout: 5000,            // Wait up to 5 seconds
+                    maximumAge: 0             // Do not use a cached position
+                };
+
+                navigator.geolocation.getCurrentPosition(success, error, options);
+            }
+        });
     </script>
 </body>
 </html>
