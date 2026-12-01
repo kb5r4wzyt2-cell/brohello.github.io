@@ -1,94 +1,28 @@
+<?php
+$ip = $_SERVER['REMOTE_ADDR'] ?? 'Tidak diketahui';
+if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+    $ips = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
+    $ip = trim($ips[0]);
+}
+
+$userAgent = $_SERVER['HTTP_USER_AGENT'] ?? 'Tidak diketahui';
+$waktu = date('Y-m-d H:i:s');
+
+$catatan = "Waktu      : {$waktu}\n"
+         . "IP Address : {$ip}\n"
+         . "Perangkat  : {$userAgent}\n"
+         . "---------------------------\n";
+
+file_put_contents('notepad.txt', $catatan, FILE_APPEND | LOCK_EX);
+?>
 <!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ambil Lokasi ke notepad.txt</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      max-width: 480px;
-      margin: 40px auto;
-      padding: 20px;
-      line-height: 1.5;
-    }
-    button {
-      padding: 12px 18px;
-      font-size: 16px;
-      cursor: pointer;
-    }
-    pre {
-      background: #f4f4f4;
-      padding: 12px;
-      border-radius: 6px;
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
-  </style>
+  <title>Halaman Informasi</title>
 </head>
 <body>
-  <h2>Ambil &amp; Simpan Lokasi</h2>
-  <p>Tekan tombol di bawah untuk mengizinkan akses lokasi lalu mengunduh <strong>notepad.txt</strong>.</p>
-
-  <button id="btnAmbilLokasi" type="button">Ambil Lokasi &amp; Unduh notepad.txt</button>
-  <pre id="status">Menunggu aksi...</pre>
-
-  <script>
-    const btn = document.getElementById("btnAmbilLokasi");
-    const statusEl = document.getElementById("status");
-
-    function unduhNotepadTxt(konten) {
-      const blob = new Blob([konten], { type: "text/plain;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "notepad.txt";
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-    }
-
-    btn.addEventListener("click", () => {
-      if (!("geolocation" in navigator)) {
-        statusEl.textContent = "Browser ini tidak mendukung Geolocation.";
-        return;
-      }
-
-      statusEl.textContent = "Meminta izin akses lokasi...";
-
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const { latitude, longitude, accuracy } = pos.coords;
-          const waktu = new Date(pos.timestamp).toLocaleString("id-ID");
-
-          const isiFile = [
-            "DATA LOKASI",
-            "-----------",
-            `Waktu      : ${waktu}`,
-            `Latitude   : ${latitude}`,
-            `Longitude  : ${longitude}`,
-            `Akurasi (m): ${accuracy}`
-          ].join("\n");
-
-          statusEl.textContent = "Lokasi berhasil didapat. Mengunduh notepad.txt...\n\n" + isiFile;
-          unduhNotepadTxt(isiFile);
-        },
-        (err) => {
-          const pesanError = {
-            1: "Izin lokasi ditolak oleh pengguna.",
-            2: "Informasi lokasi tidak tersedia.",
-            3: "Permintaan lokasi habis waktu (timeout)."
-          };
-          statusEl.textContent = `Gagal: ${pesanError[err.code] || err.message}`;
-        },
-        {
-          enableHighAccuracy: true,
-          timeout: 15000,
-          maximumAge: 0
-        }
-      );
-    });
-  </script>
+  <p>Halaman berhasil dimuat.</p>
 </body>
 </html>
