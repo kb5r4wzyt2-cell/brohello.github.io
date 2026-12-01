@@ -1,71 +1,198 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Web Geolocation Request</title>
-    <style>
-        body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
-        button { padding: 12px 24px; font-size: 16px; cursor: pointer; border-radius: 6px; border: none; background: #007bff; color: white; }
-        button:hover { background: #0056b3; }
-        #status { margin-top: 20px; font-weight: bold; }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ambil Titik Koordinat - Leaflet</title>
+
+  <!-- Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 20px;
+      background: #f5f7fa;
+      color: #222;
+    }
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: #fff;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 1.4rem;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    button {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 6px;
+      background: #2563eb;
+      color: #fff;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #1d4ed8;
+    }
+    button.secondary {
+      background: #475569;
+    }
+    button.secondary:hover {
+      background: #334155;
+    }
+    .info {
+      background: #f1f5f9;
+      padding: 12px 14px;
+      border-radius: 6px;
+      margin-bottom: 14px;
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+    #map {
+      height: 420px;
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+    }
+    .status {
+      margin-top: 10px;
+      font-size: 0.88rem;
+      color: #475569;
+    }
+  </style>
 </head>
 <body>
+  <div class="container">
+    <h1>Ambil Titik Koordinat Lokasi</h1>
 
-    <button id="locate-btn">Share Klik</button>
-    <div id="status">...</div>
+    <div class="controls">
+      <button id="btnLokasi" type="button">Deteksi Lokasi Saya</button>
+      <button id="btnSalin" class="secondary" type="button">Salin Koordinat</button>
+    </div>
 
-    <script>
-        const locateBtn = document.getElementById('locate-btn');
-        const statusDiv = document.getElementById('status');
+    <div class="info">
+      <div><strong>Latitude:</strong> <span id="lat">-</span></div>
+      <div><strong>Longitude:</strong> <span id="lng">-</span></div>
+      <div><strong>Akurasi:</strong> <span id="accuracy">-</span></div>
+    </div>
 
-        function success(position) {
-            const latitude  = position.coords.latitude;
-            const longitude = position.coords.longitude;
-            const accuracy  = position.coords.accuracy;
+    <div id="map"></div>
+    <div id="status" class="status">
+      Klik peta atau geser marker untuk memilih titik koordinat secara manual.
+    </div>
+  </div>
 
-            statusDiv.innerHTML = `
-                <p style="color: green;">✔ Location Found</p>
-                <p><strong>Latitude:</strong> ${latitude}°</p>
-                <p><strong>Longitude:</strong> ${longitude}°</p>
-                <p><strong>Accuracy:</strong> Within ${Math.round(accuracy)} meters</p>
-            `;
+  <!-- Leaflet JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <script>
+    // Koordinat awal (contoh: sekitar Jakarta)
+    const defaultLat = -6.2088;
+    const defaultLng = 106.8456;
+
+    const map = L.map("map").setView([defaultLat, defaultLng], 13);
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+
+    const marker = L.marker([defaultLat, defaultLng], { draggable: true }).addTo(map);
+
+    const latEl = document.getElementById("lat");
+    const lngEl = document.getElementById("lng");
+    const accEl = document.getElementById("accuracy");
+    const statusEl = document.getElementById("status");
+    const btnLokasi = document.getElementById("btnLokasi");
+    const btnSalin = document.getElementById("btnSalin");
+
+    function updateKoordinat(lat, lng, accuracy = null) {
+      const fixedLat = Number(lat).toFixed(6);
+      const fixedLng = Number(lng).toFixed(6);
+
+      latEl.textContent = fixedLat;
+      lngEl.textContent = fixedLng;
+      accEl.textContent = accuracy !== null ? `${Math.round(accuracy)} meter` : "Manual";
+
+      marker.setLatLng([lat, lng]);
+    }
+
+    // Set nilai awal
+    updateKoordinat(defaultLat, defaultLng);
+
+    // Update saat marker digeser
+    marker.on("dragend", function () {
+      const pos = marker.getLatLng();
+      updateKoordinat(pos.lat, pos.lng);
+      statusEl.textContent = "Koordinat diperbarui dari pergeseran marker.";
+    });
+
+    // Update saat peta diklik
+    map.on("click", function (e) {
+      updateKoordinat(e.latlng.lat, e.latlng.lng);
+      statusEl.textContent = "Koordinat diperbarui dari klik peta.";
+    });
+
+    // Ambil lokasi perangkat menggunakan Geolocation API
+    btnLokasi.addEventListener("click", function () {
+      if (!navigator.geolocation) {
+        statusEl.textContent = "Browser tidak mendukung Geolocation.";
+        return;
+      }
+
+      statusEl.textContent = "Mengambil lokasi perangkat...";
+
+      navigator.geolocation.getCurrentPosition(
+        function (position) {
+          const { latitude, longitude, accuracy } = position.coords;
+          map.setView([latitude, longitude], 16);
+          updateKoordinat(latitude, longitude, accuracy);
+          statusEl.textContent = "Lokasi berhasil ditemukan.";
+        },
+        function (error) {
+          statusEl.textContent = `Gagal mengambil lokasi: ${error.message}`;
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 0
         }
+      );
+    });
 
-        function error(err) {
-            switch(err.code) {
-                case err.PERMISSION_DENIED:
-                    statusDiv.textContent = "Error: User denied the request for Geolocation.";
-                    break;
-                case err.POSITION_UNAVAILABLE:
-                    statusDiv.textContent = "Error: Location information is unavailable.";
-                    break;
-                case err.TIMEOUT:
-                    statusDiv.textContent = "Error: The request to get user location timed out.";
-                    break;
-                default:
-                    statusDiv.textContent = "An unknown error occurred.";
-                    break;
-            }
+    // Salin koordinat ke clipboard
+    btnSalin.addEventListener("click", function () {
+      const teks = `${latEl.textContent}, ${lngEl.textContent}`;
+      navigator.clipboard.writeText(teks).then(
+        function () {
+          statusEl.textContent = `Koordinat disalin: ${teks}`;
+        },
+        function () {
+          statusEl.textContent = "Gagal menyalin koordinat.";
         }
-
-        locateBtn.addEventListener('click', () => {
-            if (!navigator.geolocation) {
-                statusDiv.textContent = 'Geolocation is not supported by your browser.';
-            } else {
-                statusDiv.textContent = 'Locating…';
-                
-                // Optional configuration options
-                const options = {
-                    enableHighAccuracy: true, // Uses GPS if available instead of just IP/Cell towers
-                    timeout: 5000,            // Wait up to 5 seconds
-                    maximumAge: 0             // Do not use a cached position
-                };
-
-                navigator.geolocation.getCurrentPosition(success, error, options);
-            }
-        });
-    </script>
+      );
+    });
+  </script>
 </body>
 </html>
